@@ -1,0 +1,85 @@
+{
+  "entities": {
+    "User": {
+      "title": "User",
+      "description": "User profile information",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string", "description": "Display name of the user" },
+        "email": { "type": "string", "format": "email", "description": "Email address of the user" }
+      },
+      "required": ["name", "email"]
+    },
+    "Transaction": {
+      "title": "Transaction",
+      "description": "A budget transaction (income or expense)",
+      "type": "object",
+      "properties": {
+        "fecha": { "type": "string", "format": "date", "description": "Date of the transaction (YYYY-MM-DD)" },
+        "flujo": { "type": "string", "enum": ["Ingreso Fijo", "Ingreso Variable", "Gasto Fijo", "Gasto Variable"], "description": "Type of flow" },
+        "categoria": { "type": "string", "description": "Subcategory or detailed category" },
+        "descripcion": { "type": "string", "description": "Description of the transaction" },
+        "monto": { "type": "number", "description": "Amount of the transaction" },
+        "tipo": { "type": "string", "enum": ["ingreso", "gasto"], "description": "Simplified type for calculations" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Timestamp of creation" }
+      },
+      "required": ["fecha", "flujo", "categoria", "descripcion", "monto", "tipo", "createdAt"]
+    },
+    "SavingsGoal": {
+      "title": "Savings Goal",
+      "description": "A savings goal for the user",
+      "type": "object",
+      "properties": {
+        "nombre": { "type": "string", "description": "Name of the goal" },
+        "objetivo": { "type": "number", "description": "Target amount" },
+        "actual": { "type": "number", "description": "Current amount saved" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Timestamp of creation" }
+      },
+      "required": ["nombre", "objetivo", "actual", "createdAt"]
+    },
+    "Category": {
+      "title": "Category",
+      "description": "A custom category defined by the user",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string", "description": "Name of the category" }
+      },
+      "required": ["name"]
+    },
+    "MonthlyBudget": {
+      "title": "Monthly Budget",
+      "description": "Budget limit for a specific month",
+      "type": "object",
+      "properties": {
+        "limit": { "type": "number", "description": "Budget limit amount" }
+      },
+      "required": ["limit"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": "User",
+      "description": "User profile documents"
+    },
+    "/users/{userId}/transactions/{transactionId}": {
+      "schema": "Transaction",
+      "description": "Transactions belonging to a specific user"
+    },
+    "/users/{userId}/categories/{categoryId}": {
+      "schema": "Category",
+      "description": "Custom categories belonging to a specific user"
+    },
+    "/users/{userId}/savingsGoals/{goalId}": {
+      "schema": "SavingsGoal",
+      "description": "Savings goals belonging to a specific user"
+    },
+    "/users/{userId}/savingsGoals/{goalId}/history/{historyId}": {
+      "schema": "SavingsHistoryItem",
+      "description": "History of contributions to a specific savings goal"
+    },
+    "/users/{userId}/budgets/{monthId}": {
+      "schema": "MonthlyBudget",
+      "description": "Monthly budget limits"
+    }
+  }
+}

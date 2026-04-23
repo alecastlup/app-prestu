@@ -1,0 +1,153 @@
+// ===============================================================
+// Assumed Data Model
+// ===============================================================
+//
+// Collection: users
+// Document ID: {userId}
+// Fields:
+//   - name: string (required) - Display name
+//   - email: string (required, email format) - User email
+//   - role: string (optional) - User role (e.g., 'admin', 'user')
+//
+// Collection: users/{userId}/transactions
+// Document ID: {transactionId}
+// Fields:
+//   - fecha: string (required, YYYY-MM-DD) - Date
+//   - categoria: string (required) - Category name
+//   - descripcion: string (required) - Description
+//   - monto: number (required, positive) - Amount
+//   - tipo: string (required, enum: ['ingreso', 'gasto']) - Type
+//   - createdAt: timestamp (required) - Creation time
+//
+// Collection: users/{userId}/categories
+// Document ID: {categoryId}
+// Fields:
+//   - name: string (required) - Category name
+//
+// ===============================================================
+
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ===============================================================
+    // Helper Functions
+    // ===============================================================
+    
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isAuthenticated() && request.auth.uid == userId;
+    }
+
+    function isAdmin() {
+      return isAuthenticated() &&
+        (get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin' ||
+          (request.auth.token.email == "alecastlup@gmail.com" && request.auth.token.email_verified == true));
+    }
+
+    function isValidEmail(email) {
+      return email is string &&
+        email.matches("^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\\.[a-zA-Z]{2,}$");
+    }
+
+    function isValidDateString(dateStr) {
+      return dateStr is string &&
+        dateStr.matches("^\\d{4}-\\d{2}-\\d{2}$");
+    }
+
+    // ===============================================================
+    // Domain Validators
+    // ===============================================================
+
+    function isValidUser(data) {
+      return data.keys().hasOnly(['name', 'email', 'role']) &&
+             data.name is string && data.name.size() > 0 && data.name.size() < 100 &&
+             isValidEmail(data.email);
+    }
+
+    function isValidTransaction(data) {
+      return data.keys().hasOnly(['fecha', 'flujo', 'categoria', 'descripcion', 'monto', 'tipo', 'createdAt']) &&
+             isValidDateString(data.fecha) &&
+             data.flujo in ['Ingreso Fijo', 'Ingreso Variable', 'Gasto Fijo', 'Gasto Variable'] &&
+             data.categoria is string && data.categoria.size() > 0 && data.categoria.size() < 100 &&
+             data.descripcion is string && data.descripcion.size() > 0 && data.descripcion.size() < 200 &&
+             data.monto is number && data.monto >= 0 &&
+             data.tipo in ['ingreso', 'gasto'] &&
+             data.createdAt is timestamp;
+    }
+
+    function isValidSavingsGoal(data) {
+      return data.keys().hasOnly(['nombre', 'objetivo', 'actual', 'createdAt']) &&
+             data.nombre is string && data.nombre.size() > 0 && data.nombre.size() < 100 &&
+             data.objetivo is number && data.objetivo >= 0 &&
+             data.actual is number && data.actual >= 0 &&
+             data.createdAt is timestamp;
+    }
+
+    function isValidCategory(data) {
+      return data.keys().hasOnly(['name']) &&
+             data.name is string && data.name.size() > 0 && data.name.size() < 50;
+    }
+
+    // ===============================================================
+    // Rules
+    // ===============================================================
+
+    match /users/{userId} {
+      allow read: if isOwner(userId) || isAdmin();
+      allow create: if isAuthenticated() && isValidUser(request.resource.data) && 
+                    (isOwner(userId) && request.resource.data.role == 'user' || isAdmin());
+      allow update: if isAuthenticated() && isValidUser(request.resource.data) && 
+                    ((isOwner(userId) && request.resource.data.role == resource.data.role) || isAdmin());
+      allow delete: if isAdmin();
+
+      match /transactions/{transactionId} {
+        allow read: if isOwner(userId) || isAdmin();
+        allow create: if isOwner(userId) && isValidTransaction(request.resource.data);
+        allow update: if isOwner(userId) && isValidTransaction(request.resource.data);
+        allow delete: if isOwner(userId) || isAdmin();
+      }
+
+      match /categories/{categoryId} {
+        allow read: if isOwner(userId) || isAdmin();
+        allow create: if isOwner(userId) && isValidCategory(request.resource.data);
+        allow update: if isOwner(userId) && isValidCategory(request.resource.data);
+        allow delete: if isOwner(userId) || isAdmin();
+      }
+
+      match /savingsGoals/{goalId} {
+        allow read: if isOwner(userId) || isAdmin();
+        allow create: if isOwner(userId) && isValidSavingsGoal(request.resource.data);
+        allow update: if isOwner(userId) && isValidSavingsGoal(request.resource.data);
+        allow delete: if isOwner(userId) || isAdmin();
+
+        match /history/{historyId} {
+          allow read: if isOwner(userId) || isAdmin();
+          allow create: if isOwner(userId) && 
+                        request.resource.data.keys().hasOnly(['monto', 'fecha', 'createdAt']) &&
+                        request.resource.data.monto is number &&
+                        isValidDateString(request.resource.data.fecha) &&
+                        request.resource.data.createdAt is timestamp;
+          allow delete: if isOwner(userId) || isAdmin();
+        }
+      }
+
+      match /budgets/{monthId} {
+        allow read: if isOwner(userId) || isAdmin();
+        allow create, update: if isOwner(userId) && 
+                              request.resource.data.keys().hasOnly(['limit']) &&
+                              request.resource.data.limit is number &&
+                              request.resource.data.limit >= 0;
+        allow delete: if isOwner(userId) || isAdmin();
+      }
+    }
+
+    // Default deny
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

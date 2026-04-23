@@ -1,0 +1,5 @@
+{
+  "name": "Mi Presupuesto Móvil",
+  "description": "Gestión de presupuesto personal con estilo Banco Provincia. Control de gastos, ingresos, ahorros y gráficos interactivos.",
+  "requestFramePermissions": []
+}
